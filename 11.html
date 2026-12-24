@@ -1,0 +1,400 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>วงล้อจับฉลาก 9 คน</title>
+  <style>
+    :root {
+      --bg: #0f172a; --panel: #1e293b; --panel-2: #334155;
+      --text: #f8fafc; --muted: #94a3b8; --accent: #10b981;
+      --border: rgba(255, 255, 255, 0.14);
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; font-family: system-ui, -apple-system, "Noto Sans Thai", sans-serif;
+      background: radial-gradient(circle at top, #1e293b, var(--bg) 65%);
+      color: var(--text); min-height: 100vh; display: flex; flex-direction: column;
+    }
+    header {
+      display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between;
+      padding: 12px 20px; border-bottom: 1px solid var(--border); background: rgba(15, 23, 42, 0.85);
+    }
+    header h1 { margin: 0; font-size: 1.08rem; }
+    .room-bar { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+    .btn {
+      border: 1px solid var(--border); background: var(--panel-2); color: var(--text);
+      padding: 8px 12px; border-radius: 10px; cursor: pointer; font-size: 0.88rem;
+    }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn-primary {
+      background: linear-gradient(135deg, #f59e0b, #ea580c); border: none;
+      color: #fff; font-weight: 700; padding: 13px 32px; font-size: 1.08rem;
+    }
+    .btn-success { background: var(--accent); border: none; color: #052e16; font-weight: 700; }
+    main {
+      flex: 1; display: grid; grid-template-columns: minmax(300px, 1.3fr) minmax(280px, 1fr);
+      gap: 20px; padding: 20px; max-width: 1040px; width: 100%; margin: 0 auto; align-items: start;
+    }
+    @media (max-width: 820px) { main { grid-template-columns: 1fr; } }
+    .card {
+      background: rgba(30, 41, 59, 0.82); border: 1px solid var(--border); border-radius: 18px; padding: 20px;
+    }
+    .wheel-stage { display: flex; flex-direction: column; align-items: center; gap: 16px; }
+    .wheel-wrap { position: relative; width: min(390px, 80vw); aspect-ratio: 1; display: grid; place-items: center; }
+    .pointer {
+      position: absolute; top: -12px; left: 50%; transform: translateX(-50%);
+      border-left: 18px solid transparent; border-right: 18px solid transparent;
+      border-top: 36px solid #f43f5e; z-index: 5;
+    }
+    canvas#wheel { width: 100%; height: 100%; border-radius: 50%; box-shadow: 0 12px 32px rgba(0,0,0,0.45); }
+    select, input[type="text"] {
+      width: 100%; background: var(--bg); color: var(--text); border: 1px solid var(--border);
+      border-radius: 10px; padding: 10px 12px; font-size: 0.96rem;
+    }
+    input.room-input { width: 125px; padding: 7px 10px; }
+    .badge {
+      font-size: 0.78rem; padding: 4px 10px; border-radius: 999px;
+      background: rgba(16, 185, 129, 0.16); color: #6ee7b7; border: 1px solid rgba(16,185,129,0.35);
+    }
+    .badge.warn { background: rgba(245, 158, 11, 0.18); color: #fcd34d; border-color: rgba(245,158,11,0.4); }
+    .stat-box { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 12px; }
+    .stat { background: var(--bg); border: 1px solid var(--border); border-radius: 12px; padding: 12px; text-align: center; }
+    .stat b { display: block; font-size: 1.5rem; color: #fbbf24; }
+    .stat span { font-size: 0.82rem; color: var(--muted); }
+    .note {
+      font-size: 0.86rem; color: var(--muted); line-height: 1.6;
+      background: rgba(15, 23, 42, 0.55); border-radius: 10px; padding: 12px; margin-top: 12px;
+    }
+    .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(2, 6, 23, 0.82);
+      display: none; align-items: center; justify-content: center; z-index: 50; padding: 16px;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal {
+      background: var(--panel); border: 1px solid var(--border); border-radius: 20px;
+      padding: 26px; max-width: 380px; width: 100%; text-align: center;
+    }
+    .winner-name { font-size: 2.1rem; font-weight: 800; color: #fbbf24; margin: 12px 0 8px; }
+    .toast {
+      position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%) translateY(20px);
+      background: #0f172a; color: #f8fafc; border: 1px solid var(--accent);
+      padding: 10px 18px; border-radius: 999px; opacity: 0; transition: all 0.25s ease; z-index: 80;
+    }
+    .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>🎡 วงล้อจับฉลาก (ลับชื่อผู้ถูกจับ)</h1>
+    <div class="room-bar">
+      <span class="badge warn" id="syncBadge">โหมดเล่นในเครื่อง</span>
+      <input type="text" class="room-input" id="roomInput" value="gift-2026" />
+      <button class="btn" id="joinRoomBtn">เข้าห้อง</button>
+      <button class="btn" id="unlockBtn">ปลดล็อก</button>
+      <button class="btn" id="resetBtn">↺ รีเซ็ต</button>
+    </div>
+  </header>
+
+  <main>
+    <section class="card wheel-stage">
+      <div class="wheel-wrap">
+        <div class="pointer"></div>
+        <canvas id="wheel" width="600" height="600"></canvas>
+      </div>
+      <button class="btn btn-primary" id="spinBtn" disabled>กรุณาเลือกชื่อตัวเองก่อนหมุน</button>
+      <div id="statusText" style="color:var(--muted);font-size:0.92rem;">เลือกชื่อของคุณทางด้านขวาเพื่อเริ่ม</div>
+    </section>
+
+    <aside class="card">
+      <h2 style="margin:0 0 10px;font-size:1.05rem;">1. เลือกชื่อของคุณก่อนจับ</h2>
+      <select id="playerSelect">
+        <option value="">-- กดเลือกชื่อของคุณ --</option>
+        <option value="Pukko">Pukko</option>
+        <option value="Punpun">Punpun</option>
+        <option value="โอม">โอม</option>
+        <option value="พี">พี</option>
+        <option value="บิว">บิว</option>
+        <option value="เน็ต">เน็ต</option>
+        <option value="ฟลุ็ค">ฟลุ็ค</option>
+        <option value="กิ่ง">กิ่ง</option>
+        <option value="บอล">บอล</option>
+      </select>
+
+      <div class="stat-box">
+        <div class="stat">
+          <b id="remCount">9</b>
+          <span>ชื่อที่ยังเหลือจับ</span>
+        </div>
+        <div class="stat">
+          <b id="doneCount">0</b>
+          <span>จับไปแล้ว (ซ่อนชื่อ)</span>
+        </div>
+      </div>
+
+      <div class="note">
+        • ไม่แสดงรายชื่อคนที่ถูกจับไปแล้วบนหน้าเว็บ<br>
+        • ตัดชื่อตัวเองออกตอนสุ่ม ป้องกันจับได้ชื่อตัวเอง<br>
+        • ยังไม่ใส่ <code>apiKey</code> จะเล่นในเครื่องได้ทันที พอใส่ครบจะซิงก์สดผ่าน Firebase
+      </div>
+    </aside>
+  </main>
+
+  <div class="modal-backdrop" id="modal">
+    <div class="modal">
+      <div style="color:var(--muted);">🎉 คุณจับได้ชื่อ</div>
+      <div class="winner-name" id="winnerName">-</div>
+      <div style="color:var(--muted);font-size:0.86rem;margin-bottom:18px;">เก็บไว้เป็นความลับนะคะ</div>
+      <button class="btn btn-success" id="closeModalBtn" style="width:100%;padding:11px;">ตกลง</button>
+    </div>
+  </div>
+  <div class="toast" id="toast"></div>
+
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
+  <script>
+    const FIREBASE_CONFIG = {
+      apiKey: "AIzaSyCIGJBdCbFAc6np2Wsgf-L61w99L2Tn9c8",
+      authDomain: "draw-test-6f910.firebaseapp.com",
+      databaseURL: "https://draw-test-6f910-default-rtdb.firebaseio.com",
+      projectId: "draw-test-6f910",
+      appId: "1:766212609481:web:090c5d1ee6337ad5814418"
+    };
+
+    const ALL_NAMES = ["Pukko", "Punpun", "โอม", "พี", "บิว", "เน็ต", "ฟลุ็ค", "กิ่ง", "บอล"];
+    const COLORS = ["#ef4444","#f97316","#f59e0b","#10b981","#06b6d4","#3b82f6","#6366f1","#8b5cf6","#ec4899"];
+    const clientId = "u_" + Math.random().toString(36).slice(2, 8);
+
+    const urlParams = new URLSearchParams(location.search);
+    let roomId = (urlParams.get("room") || "gift-2026").trim() || "gift-2026";
+    const roomInput = document.getElementById("roomInput");
+    roomInput.value = roomId;
+
+    const canvas = document.getElementById("wheel");
+    const ctx = canvas.getContext("2d");
+    const playerSelect = document.getElementById("playerSelect");
+    const spinBtn = document.getElementById("spinBtn");
+    const statusText = document.getElementById("statusText");
+    const syncBadge = document.getElementById("syncBadge");
+    const modal = document.getElementById("modal");
+    const toastEl = document.getElementById("toast");
+
+    let db = null;
+    let roomRef = null;
+    let state = { remaining: [...ALL_NAMES], drawers: [], lock: null };
+    let selectedMe = "";
+    let rotation = 0;
+    let isSpinning = false;
+
+    function showToast(msg) {
+      toastEl.textContent = msg;
+      toastEl.classList.add("show");
+      clearTimeout(showToast._t);
+      showToast._t = setTimeout(() => toastEl.classList.remove("show"), 2500);
+    }
+
+    function getPoolForMe() {
+      const rem = Array.isArray(state.remaining) ? state.remaining : [];
+      return selectedMe ? rem.filter(n => n !== selectedMe) : rem;
+    }
+
+    function renderSelect() {
+      const drawers = Array.isArray(state.drawers) ? state.drawers : [];
+      if (selectedMe && drawers.includes(selectedMe)) selectedMe = "";
+      Array.from(playerSelect.options).forEach(opt => {
+        if (!opt.value) return;
+        const used = drawers.includes(opt.value);
+        opt.disabled = used;
+        opt.textContent = used ? `${opt.value} (จับไปแล้ว)` : opt.value;
+      });
+      playerSelect.value = selectedMe;
+    }
+
+    function drawWheel() {
+      const cx = canvas.width / 2, cy = canvas.height / 2, r = cx - 8;
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      const pool = getPoolForMe();
+      if (!pool.length) {
+        ctx.fillStyle = "#334155";
+        ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = "#f8fafc"; ctx.font = "bold 28px sans-serif";
+        ctx.textAlign = "center"; ctx.textBaseline = "middle";
+        ctx.fillText("ไม่เหลือชื่อให้จับ", cx, cy);
+        return;
+      }
+      const arc = (Math.PI * 2) / pool.length;
+      pool.forEach((_, i) => {
+        const start = rotation + i * arc;
+        ctx.beginPath(); ctx.moveTo(cx, cy); ctx.arc(cx, cy, r, start, start + arc); ctx.closePath();
+        ctx.fillStyle = COLORS[i % COLORS.length]; ctx.fill();
+        ctx.strokeStyle = "#0f172a"; ctx.lineWidth = 3; ctx.stroke();
+
+        ctx.save(); ctx.translate(cx, cy); ctx.rotate(start + arc / 2);
+        ctx.textAlign = "right"; ctx.fillStyle = "#fff"; ctx.font = "bold 28px sans-serif";
+        ctx.fillText("?", r - 28, 10); ctx.restore();
+      });
+      ctx.beginPath(); ctx.arc(cx, cy, 34, 0, Math.PI * 2);
+      ctx.fillStyle = "#0f172a"; ctx.fill();
+      ctx.strokeStyle = "#fbbf24"; ctx.lineWidth = 5; ctx.stroke();
+    }
+
+    function renderUI() {
+      const rem = Array.isArray(state.remaining) ? state.remaining : [];
+      const done = Math.max(0, ALL_NAMES.length - rem.length);
+      const lockActive = state.lock && state.lock.owner !== clientId && (Date.now() - state.lock.at < 12000);
+      const pool = getPoolForMe();
+
+      document.getElementById("remCount").textContent = rem.length;
+      document.getElementById("doneCount").textContent = done;
+      renderSelect();
+
+      if (!selectedMe) {
+        spinBtn.disabled = true;
+        spinBtn.textContent = "กรุณาเลือกชื่อตัวเองก่อนหมุน";
+        statusText.textContent = "เลือกชื่อของคุณทางด้านขวาเพื่อเริ่ม";
+      } else if (lockActive) {
+        spinBtn.disabled = true;
+        spinBtn.textContent = "มีคนกำลังหมุนอยู่...";
+        statusText.textContent = "กดปุ่ม 'ปลดล็อก' ด้านบนถ้าล็อกค้าง";
+      } else if (!pool.length) {
+        spinBtn.disabled = true;
+        spinBtn.textContent = "ไม่เหลือชื่อให้จับแล้ว";
+        statusText.textContent = "ครบแล้ว หรือเหลือแค่ชื่อคุณ";
+      } else {
+        spinBtn.disabled = isSpinning;
+        spinBtn.textContent = `หมุนวงล้อ (${selectedMe})`;
+        statusText.textContent = `พร้อมสุ่มจาก ${pool.length} ชื่อ (ไม่รวมชื่อคุณ)`;
+      }
+      drawWheel();
+    }
+
+    playerSelect.addEventListener("change", () => {
+      if (isSpinning) return;
+      selectedMe = playerSelect.value;
+      renderUI();
+    });
+
+    spinBtn.addEventListener("click", () => {
+      if (isSpinning || !selectedMe) return;
+      const pool = getPoolForMe();
+      if (!pool.length) return;
+
+      const startSpin = () => {
+        isSpinning = true;
+        playerSelect.disabled = true;
+        renderUI();
+
+        const winIdx = Math.floor(Math.random() * pool.length);
+        const winner = pool[winIdx];
+        const arc = (Math.PI * 2) / pool.length;
+        const pointerTarget = (Math.PI * 1.5 - (winIdx + 0.5) * arc);
+        const startRot = rotation;
+        const targetRot = startRot + (Math.PI * 2) * 6 + (((pointerTarget - startRot) % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
+        const duration = 3200;
+        const t0 = performance.now();
+
+        function step(now) {
+          const t = Math.min(1, (now - t0) / duration);
+          rotation = startRot + (targetRot - startRot) * (1 - Math.pow(1 - t, 3));
+          drawWheel();
+          if (t < 1) {
+            requestAnimationFrame(step);
+          } else {
+            isSpinning = false;
+            playerSelect.disabled = false;
+            const nextRem = (state.remaining || []).filter(n => n !== winner);
+            const nextDrawers = Array.from(new Set([...(state.drawers || []), selectedMe]));
+            state = { remaining: nextRem, drawers: nextDrawers, lock: null };
+            if (roomRef) roomRef.set(state);
+            document.getElementById("winnerName").textContent = winner;
+            modal.classList.add("open");
+            selectedMe = "";
+            renderUI();
+          }
+        }
+        requestAnimationFrame(step);
+      };
+
+      if (!roomRef) {
+        startSpin();
+        return;
+      }
+
+      const lockRef = roomRef.child("lock");
+      lockRef.transaction(cur => {
+        if (cur && cur.owner !== clientId && (Date.now() - cur.at < 12000)) return;
+        return { owner: clientId, at: Date.now() };
+      }, (err, committed) => {
+        if (err || !committed) {
+          showToast("มีคนกำลังหมุนอยู่ ลองกดปลดล็อกหรือรอสักครู่");
+          return;
+        }
+        lockRef.onDisconnect().remove();
+        startSpin();
+      });
+    });
+
+    document.getElementById("closeModalBtn").addEventListener("click", () => modal.classList.remove("open"));
+    document.getElementById("unlockBtn").addEventListener("click", () => {
+      state.lock = null;
+      if (roomRef) roomRef.child("lock").remove();
+      renderUI();
+      showToast("ปลดล็อกแล้ว");
+    });
+    document.getElementById("resetBtn").addEventListener("click", () => {
+      if (isSpinning) return;
+      rotation = 0;
+      selectedMe = "";
+      state = { remaining: [...ALL_NAMES], drawers: [], lock: null };
+      if (roomRef) roomRef.set(state);
+      renderUI();
+      showToast("รีเซ็ต 9 รายชื่อแล้ว");
+    });
+
+    function connectFirebase() {
+      const canUseFirebase = Boolean(window.firebase && FIREBASE_CONFIG.apiKey && FIREBASE_CONFIG.databaseURL);
+      if (!canUseFirebase) {
+        syncBadge.textContent = "โหมดเล่นในเครื่อง";
+        syncBadge.className = "badge warn";
+        renderUI();
+        return;
+      }
+      if (!firebase.apps.length) firebase.initializeApp(FIREBASE_CONFIG);
+      db = firebase.database();
+      attachRoom();
+    }
+
+    function attachRoom() {
+      if (!db) return;
+      if (roomRef) roomRef.off();
+      roomRef = db.ref(`secret_rooms/${roomId}`);
+      syncBadge.textContent = `🟢 ซิงก์สด: ${roomId}`;
+      syncBadge.className = "badge";
+      roomRef.on("value", snap => {
+        const val = snap.val();
+        if (!val) {
+          roomRef.set({ remaining: ALL_NAMES, drawers: [], lock: null });
+          return;
+        }
+        state = {
+          remaining: Array.isArray(val.remaining) ? val.remaining : [],
+          drawers: Array.isArray(val.drawers) ? val.drawers : [],
+          lock: val.lock || null
+        };
+        if (!isSpinning) renderUI();
+      });
+    }
+
+    document.getElementById("joinRoomBtn").addEventListener("click", () => {
+      roomId = roomInput.value.trim() || "gift-2026";
+      const u = new URL(location.href);
+      u.searchParams.set("room", roomId);
+      history.replaceState(null, "", u);
+      if (db) attachRoom();
+      renderUI();
+    });
+
+    connectFirebase();
+  </script>
+</body>
+</html>
