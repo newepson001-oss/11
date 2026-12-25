@@ -135,7 +135,7 @@
       <div class="note">
         • ไม่แสดงรายชื่อคนที่ถูกจับไปแล้วบนหน้าเว็บ<br>
         • ตัดชื่อตัวเองออกตอนสุ่ม ป้องกันจับได้ชื่อตัวเอง<br>
-        • ยังไม่ใส่ <code>apiKey</code> จะเล่นในเครื่องได้ทันที พอใส่ครบจะซิงก์สดผ่าน Firebase
+        • ปุ่มรีเซ็ตต้องกรอกรหัสผ่านก่อนล้างข้อมูล
       </div>
     </aside>
   </main>
@@ -164,6 +164,7 @@
     const ALL_NAMES = ["Pukko", "Punpun", "โอม", "พี", "บิว", "เน็ต", "ฟลุ็ค", "กิ่ง", "บอล"];
     const COLORS = ["#ef4444","#f97316","#f59e0b","#10b981","#06b6d4","#3b82f6","#6366f1","#8b5cf6","#ec4899"];
     const clientId = "u_" + Math.random().toString(36).slice(2, 8);
+    const RESET_PASSCODE = "1234";
 
     const urlParams = new URLSearchParams(location.search);
     let roomId = (urlParams.get("room") || "gift-2026").trim() || "gift-2026";
@@ -343,6 +344,12 @@
     });
     document.getElementById("resetBtn").addEventListener("click", () => {
       if (isSpinning) return;
+      const code = prompt("กรอกรหัสผ่านก่อนรีเซ็ต 9 รายชื่อ:");
+      if (code === null) return;
+      if (code.trim() !== RESET_PASSCODE) {
+        showToast("รหัสผ่านไม่ถูกต้อง");
+        return;
+      }
       rotation = 0;
       selectedMe = "";
       state = { remaining: [...ALL_NAMES], drawers: [], lock: null };
@@ -398,3 +405,4 @@
   </script>
 </body>
 </html>
+```[cite: 1]
